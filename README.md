@@ -1,8 +1,8 @@
 # Treestake (version 2)
 Upload this folder to an HTTPS static host (GitHub Pages, Netlify) and open it on your phone.
-Add ?test to the address for a 6 second break instead of 10 minutes.
+The break is 30 seconds for now (planned: 10 minutes). Add ?test to the address for a 6 second break.
 
-Loop: plant outside, 10 minute break, photo, tree jumps into the backpack,
+Loop: plant outside, short break, photo, tree jumps into the backpack,
 next time line up the photo and open the portal.
 
 Limits: the tree keeps its direction when you turn, but moves along with you when you walk.

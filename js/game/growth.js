@@ -1,5 +1,5 @@
 // Pure game rules: no DOM, no AR. A tree only changes during outdoor sessions.
-export const SUN_MINUTES = 10;
+export const SUN_MINUTES = 0.5; // 30 seconds for now (was 10)
 export const FULL_WATER = 100;
 export const dayKey = (t) => new Date(t).toLocaleDateString('sv');
 export const newTree = () => ({ sunDays: 0, lastSunDay: '', water: 0, waterDay: '', today: 0, dry: 0 });

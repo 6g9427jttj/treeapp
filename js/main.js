@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 // Add ?test to the address for a 6 second session.
 const minutes = new URLSearchParams(location.search).has('test') ? 0.1 : SUN_MINUTES;
 let tree = loadTree() || newTree();
-let ar, portal, mode = 'closed', weather = { snowing: false, latitude: 50 };
+let ar, portal, watering = false, mode = 'closed', weather = { snowing: false, latitude: 50 };
 
 function show(next) {
   mode = next;
@@ -19,7 +19,15 @@ function show(next) {
   $('elsewhere').hidden = mode !== 'portal';
   $('ghost').hidden = mode !== 'portal';
   $('pack').hidden = mode !== 'outside';
+  $('water').hidden = mode !== 'outside';
+  if (mode !== 'outside') setWatering(false);
   tick();
+}
+
+function setWatering(on) {
+  watering = on;
+  $('water').textContent = on ? 'Stop watering' : 'Water';
+  $('water').setAttribute('aria-pressed', String(on));
 }
 
 function tick() {
@@ -32,9 +40,10 @@ function tick() {
   const done = sunDone(tree.session, Date.now(), minutes);
   const left = Math.max(0, Math.ceil((tree.session + minutes * 6e4 - Date.now()) / 1000));
   $('pack').disabled = !done;
+  if (watering && state.today >= FULL_WATER) setWatering(false); // full for today
   $('status').textContent = done
     ? 'Sun soaked up. Step back until you see the tree and its surroundings.'
-    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}. Roll the phone to pour. Relax, you can put it away.`;
+    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}. Tap Water and aim at the tree.`;
 }
 
 function plantHere() {
@@ -51,7 +60,7 @@ $('start').onclick = async () => {
     if (E?.requestPermission && await E.requestPermission() !== 'granted') throw new Error('motion');
     await openCamera($('cam'));
     const { createScene } = await import('./ar/scene.js');
-    ar ??= createScene($('ar'), { onHit: () => { tree = water(tree, 2, Date.now()); saveTree(tree); } });
+    ar ??= createScene($('ar'), { onHit: () => { tree = water(tree, 1, Date.now()); saveTree(tree); } });
     portal = await get('files', 'portal');
     if (portal) $('ghost').src = portal;
     // A running break (app was closed) skips the portal.
@@ -64,6 +73,7 @@ $('start').onclick = async () => {
 };
 $('place').onclick = plantHere;
 $('elsewhere').onclick = () => show('new');
+$('water').onclick = () => setWatering(!watering);
 $('pack').onclick = async () => {
   if (!ar.treeInView()) { $('status').textContent = 'Get the tree into the picture first.'; return; }
   show('packing');
@@ -89,4 +99,4 @@ $('pack').onclick = async () => {
 };
 $('album').onclick = () => showGallery($('gallery'), $('shots'));
 setInterval(tick, 500);
-setInterval(() => { if (mode === 'outside') ar.pour(); }, 80);
+setInterval(() => { if (mode === 'outside' && watering) ar.pour(); }, 80);

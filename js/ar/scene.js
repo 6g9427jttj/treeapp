@@ -14,6 +14,7 @@ export function createScene(container, { onHit }) {
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 50);
   camera.position.y = 1.4; // typical height of a held phone, in metres
   camera.rotation.x = -0.5;
+  scene.add(camera); // water drops are children of the camera, so they fall down the screen
   scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2.5));
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -54,7 +55,8 @@ export function createScene(container, { onHit }) {
   world.add(tree);
 
   const dropGeo = new THREE.SphereGeometry(0.015, 6, 6), dropMat = mat(0x4fb4ff);
-  const drops = [];
+  const drops = [], treeAt = new THREE.Vector3(), dropAt = new THREE.Vector3();
+  const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
   const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.025 }));
   const flakes = Float32Array.from({ length: 900 }, (_, i) => i % 3 === 1 ? Math.random() * 1.4 : Math.random() * 1.4 - 0.7);
@@ -67,13 +69,14 @@ export function createScene(container, { onHit }) {
     const dt = Math.min(clock.getDelta(), 0.05);
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i];
-      d.v += 2 * dt;
-      d.mesh.position.y -= d.v * dt;
-      if (d.mesh.position.y <= 0) {
-        if (Math.hypot(d.mesh.position.x, d.mesh.position.z) < 0.45) onHit();
-        world.remove(d.mesh);
-        drops.splice(i, 1);
-      }
+      d.age += dt;
+      // Fall down the screen; speed scales with depth so it looks the same near and far.
+      d.mesh.position.y -= (0.8 + 4 * d.age) * d.depth * dt;
+      d.mesh.getWorldPosition(dropAt);
+      treeAt.copy(world.position).setY(0.4 * size);
+      const hit = tree.visible && dropAt.distanceTo(treeAt) < 0.3 * size + 0.15;
+      if (hit) onHit();
+      if (hit || d.age > 3) { camera.remove(d.mesh); drops.splice(i, 1); }
     }
     if (snow.visible) {
       for (let i = 1; i < flakes.length; i += 3) flakes[i] = (flakes[i] - 0.25 * dt + 1.4) % 1.4;
@@ -108,17 +111,17 @@ export function createScene(container, { onHit }) {
       crown.scale.y = state.thirsty ? 0.8 : 1;
       leafMat.color.set(state.thirsty ? 0x9a8f45 : LEAVES[seasonName]);
     },
-    // Roll the phone like a can; water falls where you aim.
+    // Called repeatedly while watering is on. Drops start at the top of the view and fall
+    // down the screen. A drop that passes through the tree waters it, so aim the middle at it.
     pour() {
       if (!planted || jump) return;
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      const roll = THREE.MathUtils.radToDeg(Math.asin(Math.min(1, Math.abs(right.y))));
-      if (Math.random() > (roll - 20) / 35) return;
-      const at = aimPoint().sub(world.position);
+      camera.updateMatrixWorld();
+      const depth = Math.max(0.8, Math.min(8, camera.getWorldPosition(treeAt).distanceTo(world.position)));
       const mesh = new THREE.Mesh(dropGeo, dropMat);
-      mesh.position.set(at.x + Math.random() * 0.1 - 0.05, 1.2, at.z + Math.random() * 0.1 - 0.05);
-      world.add(mesh);
-      drops.push({ mesh, v: 0 });
+      mesh.scale.setScalar(depth); // constant size on screen
+      mesh.position.set((Math.random() - 0.5) * 0.2 * depth, TAN_HALF_FOV * depth * 0.95, -depth);
+      camera.add(mesh);
+      drops.push({ mesh, age: 0, depth });
     },
   };
 }
