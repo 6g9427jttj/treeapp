@@ -20,12 +20,14 @@ function show(next) {
   $('ghost').hidden = mode !== 'portal';
   $('pack').hidden = mode !== 'outside';
   $('water').hidden = mode !== 'outside';
-  if (mode !== 'outside') setWatering(false);
+  if (mode !== 'outside') setWatering(false, mode === 'packing');
+  ar?.setTracking(mode !== 'closed' && mode !== 'packing');
   tick();
 }
 
-function setWatering(on) {
+function setWatering(on, instant = false) {
   watering = on;
+  ar?.setWatering(on, instant);
   $('water').textContent = on ? 'Stop watering' : 'Water';
   $('water').setAttribute('aria-pressed', String(on));
 }
@@ -43,7 +45,7 @@ function tick() {
   if (watering && state.today >= FULL_WATER) setWatering(false); // full for today
   $('status').textContent = done
     ? 'Sun soaked up. Step back until you see the tree and its surroundings.'
-    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}. Tap Water and aim at the tree.`;
+    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}. Tap Water, then tilt the phone and pour on the tree.`;
 }
 
 function plantHere() {
@@ -60,7 +62,7 @@ $('start').onclick = async () => {
     if (E?.requestPermission && await E.requestPermission() !== 'granted') throw new Error('motion');
     await openCamera($('cam'));
     const { createScene } = await import('./ar/scene.js');
-    ar ??= createScene($('ar'), { onHit: () => { tree = water(tree, 1, Date.now()); saveTree(tree); } });
+    ar ??= createScene($('ar'), { video: $('cam'), onHit: () => { tree = water(tree, 0.25, Date.now()); saveTree(tree); } });
     portal = await get('files', 'portal');
     if (portal) $('ghost').src = portal;
     // A running break (app was closed) skips the portal.
@@ -77,6 +79,7 @@ $('water').onclick = () => setWatering(!watering);
 $('pack').onclick = async () => {
   if (!ar.treeInView()) { $('status').textContent = 'Get the tree into the picture first.'; return; }
   show('packing');
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); // let the can disappear
   try {
     // One clean photo for the portal, one with the tree for the gallery.
     await put('files', 'portal', capture($('cam')));
@@ -99,4 +102,3 @@ $('pack').onclick = async () => {
 };
 $('album').onclick = () => showGallery($('gallery'), $('shots'));
 setInterval(tick, 500);
-setInterval(() => { if (mode === 'outside' && watering) ar.pour(); }, 80);

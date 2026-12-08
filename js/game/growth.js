@@ -19,7 +19,7 @@ export function finishSession(tree, now) {
 export const sunDone = (startedAt, now, minutes = SUN_MINUTES) => now - startedAt >= minutes * 6e4;
 
 export function describe(tree, now) {
-  const points = tree.sunDays + tree.water / FULL_WATER * 0.5;
+  const points = tree.sunDays + tree.water / FULL_WATER; // a fully watered day counts like a sunny break
   return {
     size: Math.min(1, 0.25 + points / 20),
     stage: points < 3 ? 'Sapling' : points < 8 ? 'Young tree' : points < 15 ? 'Tree' : 'Grown tree',
