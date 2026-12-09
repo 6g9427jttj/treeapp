@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTracker } from './tracker.js';
-// Orientation from the phone sensors, position from the ground tracker (tracker.js).
+// Orientation from the phone sensors, position (including height) from the ground tracker (tracker.js).
 // The tree is pinned to a point on the ground. Turning the phone or walking around it
 // moves it in the picture like a real object. A surface tracker (WebXR) can replace this file.
 
@@ -139,8 +139,10 @@ export function createScene(container, { onHit, video }) {
 
     // Pose: orientation from the sensors (as of when the picture was taken), position from the tracker.
     orientationAt(now - LATENCY_MS, camera.quaternion);
-    camera.position.x += (tracker.pos.x - camera.position.x) * Math.min(1, dt * 12);
-    camera.position.z += (tracker.pos.z - camera.position.z) * Math.min(1, dt * 12);
+    const follow = Math.min(1, dt * 30); // x, y (height) and z all follow the tracker
+    camera.position.x += (tracker.pos.x - camera.position.x) * follow;
+    camera.position.y += (tracker.pos.y - camera.position.y) * follow;
+    camera.position.z += (tracker.pos.z - camera.position.z) * follow;
     camera.updateMatrixWorld(true);
     if (tracking && video && now - lastTrack > 66) {
       lastTrack = now;

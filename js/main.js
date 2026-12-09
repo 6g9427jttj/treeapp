@@ -6,8 +6,9 @@ import { openCamera, capture } from './ar/camera.js';
 import { showGallery } from './ui/gallery.js';
 
 const $ = (id) => document.getElementById(id);
-// Add ?test to the address for a 6 second session.
-const minutes = new URLSearchParams(location.search).has('test') ? 0.1 : SUN_MINUTES;
+// Add ?test to the address for a 6 second session and no daily water limit.
+const testing = new URLSearchParams(location.search).has('test');
+const minutes = testing ? 0.1 : SUN_MINUTES;
 let tree = loadTree() || newTree();
 let ar, portal, watering = false, mode = 'closed', weather = { snowing: false, latitude: 50 };
 
@@ -42,10 +43,9 @@ function tick() {
   const done = sunDone(tree.session, Date.now(), minutes);
   const left = Math.max(0, Math.ceil((tree.session + minutes * 6e4 - Date.now()) / 1000));
   $('pack').disabled = !done;
-  if (watering && state.today >= FULL_WATER) setWatering(false); // full for today
   $('status').textContent = done
     ? 'Sun soaked up. Step back until you see the tree and its surroundings.'
-    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}. Tap Water, then tilt the phone and pour on the tree.`;
+    : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}${state.today >= FULL_WATER ? ' (full for today)' : ''}. Tap Water, tilt the phone and pour on the tree.`;
 }
 
 function plantHere() {
@@ -62,7 +62,7 @@ $('start').onclick = async () => {
     if (E?.requestPermission && await E.requestPermission() !== 'granted') throw new Error('motion');
     await openCamera($('cam'));
     const { createScene } = await import('./ar/scene.js');
-    ar ??= createScene($('ar'), { video: $('cam'), onHit: () => { tree = water(tree, 0.25, Date.now()); saveTree(tree); } });
+    ar ??= createScene($('ar'), { video: $('cam'), onHit: () => { tree = water(tree, 0.25, Date.now(), testing ? Infinity : FULL_WATER); saveTree(tree); } });
     portal = await get('files', 'portal');
     if (portal) $('ghost').src = portal;
     // A running break (app was closed) skips the portal.

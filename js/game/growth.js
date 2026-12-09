@@ -4,9 +4,9 @@ export const FULL_WATER = 100;
 export const dayKey = (t) => new Date(t).toLocaleDateString('sv');
 export const newTree = () => ({ sunDays: 0, lastSunDay: '', water: 0, waterDay: '', today: 0, dry: 0 });
 
-export function water(tree, amount, now) {
+export function water(tree, amount, now, cap = FULL_WATER) {
   const today = tree.waterDay === dayKey(now) ? tree.today : 0;
-  const used = Math.max(0, Math.min(amount, FULL_WATER - today));
+  const used = Math.max(0, Math.min(amount, cap - today));
   return { ...tree, waterDay: dayKey(now), today: today + used, water: tree.water + used, dry: used ? 0 : tree.dry };
 }
 
