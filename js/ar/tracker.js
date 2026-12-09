@@ -1,14 +1,16 @@
 // Visual ground tracker: finds out where the phone is, without any library.
 //
-// The sensors tell us where the phone points, but not where it is. So we follow small
-// patches of the ground in the camera picture. Every patch lies on the ground plane, so we
-// know its place in the world. Where it shows up next, seen along a known viewing direction,
-// puts the camera on a line through that point. The lines of many patches cross at the
-// camera: that gives the full position, including the height when you crouch or stand up.
+// The sensors tell us where the phone points, but not where it is. So we remember small
+// patches of the ground and their place in the world. Where a patch shows up now, seen along
+// a known viewing direction, puts the camera on a line through that point. The lines of many
+// patches cross at the camera: that gives the full position, including the height when you
+// crouch or stand up.
 //
-// Features are picked fresh in every frame and followed for one step only, and bad lines
-// are thrown out, so a foot or a passer-by does not matter. The start height is assumed
-// (1.4 m); everything after that is measured.
+// A patch is kept for as long as it can be found, always compared with the picture it was
+// first seen in, so small errors do not add up from frame to frame. Before comparing, that
+// first picture is redrawn as it should look from here (nearer, farther, turned or tilted).
+// Lines that disagree with the rest are thrown out, so a foot or a passer-by does not matter.
+// The start height is assumed (1.4 m); everything after that is measured.
 //
 // Works on any phone that can show the camera. Needs some texture on the ground
 // (grass, gravel, pavement). On a blank floor it simply holds the last position.
@@ -26,6 +28,7 @@ const MAX_TURN = 0.2;   // rad between two frames. Faster turns are too blurry
 const HOLD = 0.01;      // metres. Smaller shifts are treated as noise
 const MIN_HEIGHT = 0.1, MAX_HEIGHT = 2.6;
 const PRIOR = 0.005;    // weak pull towards the expected position, keeps the solution calm
+const MAX_ERROR = 22;   // mean grey difference above which a match is rejected
 
 export function createTracker({ height = 1.4 } = {}) {
   const canvas = document.createElement('canvas');
@@ -34,7 +37,8 @@ export function createTracker({ height = 1.4 } = {}) {
   const pos = { x: 0, y: height, z: 0 };    // published position, moves in steps of at least HOLD
   const vel = { x: 0, y: 0, z: 0 };         // speed in m/s, used to guess where patches will be
   const sad = new Float32Array((2 * RANGE + 1) ** 2);
-  let prev = null, H = 0, aspect = 1;
+  const tpl = new Float32Array((2 * HALF + 1) ** 2);
+  let prev = null, feats = [], H = 0, aspect = 1;
 
   // The camera picture, cropped like the screen shows it (object-fit: cover), as grey values.
   function grab(source) {
@@ -74,39 +78,69 @@ export function createTracker({ height = 1.4 } = {}) {
     return sum / 25;
   };
 
-  // Patches in the lower part of the picture, each pinned to a point on the ground.
+  // Add new patches in the lower part of the picture, where none is being followed yet.
+  // Each is pinned to a point on the ground and remembers the picture it came from.
   function pick(gray, m, tanV) {
-    const feats = [];
+    const view = { gray, m: Array.from(m), c: { ...anchor } };
+    const cell = (u, v) => `${Math.floor(u / CELL)} ${Math.floor(v / CELL)}`;
+    const taken = new Set(feats.map((f) => cell(f.u, f.v)));
+    const found = [];
     for (let v = HALF + 1; v < H - HALF - 1; v += CELL) for (let u = HALF + 1; u < W - HALF - 1; u += CELL) {
+      if (taken.has(cell(u, v))) continue;
       const r = rayAt(m, u, v, tanV), len = Math.hypot(r[0], r[1], r[2]);
       if (r[1] / len > -MIN_BELOW) continue;
       const s = -anchor.y / r[1];
       if (s * len > MAX_REACH) continue;
       const score = texture(gray, u, v);
-      if (score >= MIN_TEXTURE) feats.push({ u, v, x: anchor.x + s * r[0], z: anchor.z + s * r[2], score });
+      if (score >= MIN_TEXTURE) found.push({ u, v, x: anchor.x + s * r[0], z: anchor.z + s * r[2], score, view, misses: 0 });
     }
-    return feats.sort((a, b) => b.score - a.score).slice(0, MAX_PATCHES);
+    found.sort((a, b) => b.score - a.score);
+    feats.push(...found.slice(0, Math.max(0, MAX_PATCHES - feats.length)));
   }
 
-  // Find a patch of the old picture in the new one. Returns the new [u, v] or null.
-  function match(a, b, f, pu, pv) {
-    const n = 2 * RANGE + 1;
+  // What the patch around pixel (pu, pv) should look like from camera position c,
+  // drawn from the picture the feature was first seen in. Fills tpl, false if impossible.
+  function warp(f, m, tanV, c, pu, pv) {
+    const { gray, m: m0, c: c0 } = f.view;
+    let k = 0, sum = 0;
+    for (let y = -HALF; y <= HALF; y++) for (let x = -HALF; x <= HALF; x++) {
+      const r = rayAt(m, pu + x, pv + y, tanV);
+      if (r[1] > -0.02) return false;
+      const s = -c.y / r[1];
+      const q = project(m0, tanV, c0, c.x + s * r[0], c.z + s * r[2]);
+      if (!q) return false;
+      const u = Math.floor(q[0]), v = Math.floor(q[1]);
+      if (u < 0 || v < 0 || u >= W - 1 || v >= H - 1) return false;
+      const a = q[0] - u, b = q[1] - v, i = v * W + u;
+      const value = (gray[i] * (1 - a) + gray[i + 1] * a) * (1 - b) + (gray[i + W] * (1 - a) + gray[i + W + 1] * a) * b;
+      tpl[k++] = value;
+      sum += value;
+    }
+    const mean = sum / k;
+    for (let i = 0; i < k; i++) tpl[i] -= mean; // compare shapes, not brightness
+    return true;
+  }
+
+  // Find tpl near (pu, pv) in the new picture. Returns the shift [du, dv] or null.
+  function match(gray, pu, pv) {
+    const n = 2 * RANGE + 1, side = 2 * HALF + 1, size = side * side;
     let best = Infinity, bi = 0, sum = 0;
     for (let dy = -RANGE; dy <= RANGE; dy++) for (let dx = -RANGE; dx <= RANGE; dx++) {
-      let s = 0;
-      for (let y = -HALF; y <= HALF; y++) {
-        const ia = (f.v + y) * W + f.u - HALF, ib = (pv + dy + y) * W + pu + dx - HALF;
-        for (let x = 0; x <= 2 * HALF; x++) s += Math.abs(a[ia + x] - b[ib + x]);
-      }
+      const first = (pv + dy - HALF) * W + pu + dx - HALF;
+      let mean = 0, s = 0;
+      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) mean += gray[first + y * W + x];
+      mean /= size;
+      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) s += Math.abs(gray[first + y * W + x] - mean - tpl[y * side + x]);
       const k = (dy + RANGE) * n + dx + RANGE;
-      sad[k] = s; sum += s;
+      sad[k] = s;
+      sum += s;
       if (s < best) { best = s; bi = k; }
     }
     const bx = bi % n, by = (bi - bx) / n;
     if (bx === 0 || by === 0 || bx === n - 1 || by === n - 1) return null; // minimum at the edge: unreliable
-    if (best / 121 > 25 || best > 0.65 * sum / sad.length) return null;   // poor or ambiguous match
+    if (best / size > MAX_ERROR || best > 0.7 * sum / sad.length) return null; // poor or ambiguous match
     const sub = (l, c, r) => { const d = l - 2 * c + r; return d > 1e-6 ? Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / d)) : 0; };
-    return [pu + bx - RANGE + sub(sad[bi - 1], best, sad[bi + 1]), pv + by - RANGE + sub(sad[bi - n], best, sad[bi + n])];
+    return [bx - RANGE + sub(sad[bi - 1], best, sad[bi + 1]), by - RANGE + sub(sad[bi - n], best, sad[bi + n])];
   }
 
   // The point closest to all the lines (each: a ground point p and a unit direction u),
@@ -149,7 +183,7 @@ export function createTracker({ height = 1.4 } = {}) {
     pos, vel,
     reset() {
       anchor.x = anchor.z = pos.x = pos.z = 0; anchor.y = pos.y = height;
-      vel.x = vel.y = vel.z = 0; prev = null;
+      vel.x = vel.y = vel.z = 0; prev = null; feats = [];
     },
     // Call about 15 times a second. source is the video, m the camera's matrixWorld.
     // Returns true when the position was refreshed from the picture.
@@ -161,16 +195,20 @@ export function createTracker({ height = 1.4 } = {}) {
         const dt = Math.min(0.25, (now - prev.t) / 1000);
         const guess = { x: anchor.x + vel.x * dt, y: anchor.y + vel.y * dt, z: anchor.z + vel.z * dt }; // where we expect to be
         let lines = [];
-        for (const f of prev.feats) {
+        const kept = [];
+        for (const f of feats) {
           const p = project(m, tanV, guess, f.x, f.z);
           if (!p) continue;
           const pu = Math.round(p[0]), pv = Math.round(p[1]);
-          if (pu < EDGE || pu > W - 1 - EDGE || pv < EDGE || pv > H - 1 - EDGE) continue;
-          const hit = match(prev.gray, gray, f, pu, pv);
-          if (!hit) continue;
-          const r = rayAt(m, hit[0], hit[1], tanV), len = Math.hypot(r[0], r[1], r[2]);
+          if (pu < EDGE || pu > W - 1 - EDGE || pv < EDGE || pv > H - 1 - EDGE) continue; // left the picture
+          f.u = pu;
+          f.v = pv;
+          const shift = warp(f, m, tanV, guess, pu, pv) && match(gray, pu, pv);
+          if (!shift) { if (++f.misses < 3) kept.push(f); continue; }
+          const r = rayAt(m, p[0] + shift[0], p[1] + shift[1], tanV), len = Math.hypot(r[0], r[1], r[2]);
           if (r[1] / len > -0.05) continue;
-          lines.push({ x: f.x, z: f.z, u: [r[0] / len, r[1] / len, r[2] / len] }); // the patch (x, 0, z) lies along this line from the camera
+          // the patch (x, 0, z) lies along this line from the camera
+          lines.push({ f, x: f.x, z: f.z, u: [r[0] / len, r[1] / len, r[2] / len] });
         }
         let c = lines.length >= 8 ? crossing(lines, guess) : null;
         if (c) { // drop lines that miss the crossing, then solve again
@@ -179,6 +217,8 @@ export function createTracker({ height = 1.4 } = {}) {
           lines = lines.filter((_, i) => d[i] < limit);
           c = lines.length >= 8 ? crossing(lines, guess) : null;
         }
+        for (const l of lines) { l.f.misses = 0; kept.push(l.f); } // outliers are forgotten
+        feats = kept;
         if (c && c.y > MIN_HEIGHT && c.y < MAX_HEIGHT && Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z) < 0.6) {
           if (dt > 0.02) {
             vel.x = 0.5 * vel.x + 0.5 * (c.x - anchor.x) / dt;
@@ -190,7 +230,9 @@ export function createTracker({ height = 1.4 } = {}) {
         if (!tracked) { vel.x *= 0.5; vel.y *= 0.5; vel.z *= 0.5; }
       }
       if (Math.hypot(anchor.x - pos.x, anchor.y - pos.y, anchor.z - pos.z) > HOLD) { pos.x = anchor.x; pos.y = anchor.y; pos.z = anchor.z; }
-      prev = { gray, m: Array.from(m), H, t: now, feats: pick(gray, m, tanV) };
+      if (prev && prev.H !== H) feats = []; // the screen was turned
+      pick(gray, m, tanV);
+      prev = { m: Array.from(m), H, t: now };
       return tracked;
     },
   };

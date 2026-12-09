@@ -19,9 +19,17 @@ function seeded(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 }
 
+// Creases a flat leaf along its middle, so it catches the light.
+function fold(geo) {
+  const at = geo.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setZ(i, Math.abs(at.getX(i)) * 0.5 - at.getY(i) ** 2 * 0.15);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // A limb of the given bottom radius; taper is the top radius as a share of it.
 function limb(material, radius, taper) {
-  const geo = new THREE.CylinderGeometry(taper, 1, 1, 7);
+  const geo = new THREE.CylinderGeometry(taper, 1, 1, 10);
   geo.translate(0, 0.5, 0); // grows from its lower end
   const mesh = new THREE.Mesh(geo, material);
   mesh.userData.radius = radius;
@@ -34,10 +42,27 @@ function place(mesh, from, to, length = 1, thickness = 1) {
   mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
 }
 
+// Bark: dark furrows running up the trunk.
+function barkTexture(rand) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8a6243';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = rand() < 0.6 ? '#5a3c28' : '#a98460';
+    g.fillRect(rand() * 128, rand() * 128, 1 + rand() * 3, 8 + rand() * 30);
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 export function createTree() {
   const group = new THREE.Group();
-  const bark = new THREE.MeshLambertMaterial({ color: 0x6e4a30 });
   const rand = seeded(7);
+  const bark = new THREE.MeshLambertMaterial({ map: barkTexture(seeded(3)) });
 
   const trunkTop = v(0.015, 0.46, -0.01);
   const trunk = limb(bark, 0.06, 0.55);
@@ -63,7 +88,15 @@ export function createTree() {
   ].map(([y, a, reach, tipY, from]) => {
     const mesh = limb(bark, 0.024, 0.3);
     group.add(mesh);
-    return { mesh, from, base: v(0, y, 0), tip: v(Math.cos(a) * reach, tipY, Math.sin(a) * reach) };
+    const base = v(0, y, 0), tip = v(Math.cos(a) * reach, tipY, Math.sin(a) * reach);
+    const twigs = [-1, 1].map((side) => {
+      const twig = limb(bark, 0.01, 0.35);
+      group.add(twig);
+      const start = base.clone().lerp(tip, 0.55);
+      const end = v(Math.cos(a + side * 0.8) * reach * 0.95, tipY - 0.02 + side * 0.04, Math.sin(a + side * 0.8) * reach * 0.95);
+      return { mesh: twig, start, end };
+    });
+    return { mesh, from, base, tip, twigs };
   });
 
   // One cluster of leaves at every branch tip, one on top and two filling the middle.
@@ -79,7 +112,7 @@ export function createTree() {
   leafShape.quadraticCurveTo(0.75, -0.2, 0, 1);
   leafShape.quadraticCurveTo(-0.75, -0.2, 0, -1);
   const leaves = new THREE.InstancedMesh(
-    new THREE.ShapeGeometry(leafShape, 4),
+    fold(new THREE.ShapeGeometry(leafShape, 6)),
     new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }),
     clusters.length * PER_CLUSTER,
   );
@@ -127,6 +160,11 @@ export function createTree() {
       const k = out(b.from);
       b.mesh.visible = k > 0;
       place(b.mesh, b.base, b.tip, k, girth);
+      for (const t of b.twigs) {
+        const grownTwig = k * ease((g - b.from - 0.2) * 3); // twigs follow later
+        t.mesh.visible = grownTwig > 0;
+        place(t.mesh, t.start, t.end, grownTwig, girth);
+      }
     }
 
     const share = season === 'winter' ? 0.25 : 0.45 + 0.55 * g; // bare in winter, denser with age

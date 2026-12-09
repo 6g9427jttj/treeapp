@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createTracker } from './tracker.js';
 import { createTree } from './tree.js';
+import { createCan } from './can.js';
+import { createGround, softDot } from './ground.js';
 // Orientation from the phone sensors, position (including height) from the ground tracker (tracker.js).
 // The tree is pinned to a point on the ground. Turning the phone or walking around it
 // moves it in the picture like a real object. A surface tracker (WebXR) can replace this file.
@@ -26,7 +28,10 @@ export function createScene(container, { onHit, video }) {
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 50);
   camera.position.y = HEIGHT;
   scene.add(camera); // the watering can is a child of the camera
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2.5));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2.2));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.4);
+  sun.position.set(1.5, 3, 1);
+  scene.add(sun);
 
   // Match the virtual lens to the real one, including the crop that object-fit: cover makes.
   let tanV = Math.tan(rad(30));
@@ -85,30 +90,22 @@ export function createScene(container, { onHit, video }) {
   const tree = model.group;
   tree.visible = false;
   world.add(tree);
+  const ground = createGround(); // stays down when the tree hops into the backpack
+  ground.visible = false;
+  world.add(ground);
   let growth = 0, grown = 0; // where the shape is heading, and where it is now
 
   // Watering can: only its front shows, at the bottom of the screen, while watering is on.
-  const can = new THREE.Group();
-  const tin = mat(0x5f8fb8);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.26, 24), tin);
-  const spout = new THREE.Group();
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.36, 12), tin);
-  pipe.position.y = 0.18;
-  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.03, 16), mat(0x3d6a92));
-  rose.position.y = 0.37;
-  const muzzle = new THREE.Object3D();
-  muzzle.position.y = 0.39;
-  spout.add(pipe, rose, muzzle);
-  spout.position.set(0, -0.05, -0.1);
-  spout.rotation.x = -rad(50); // rises 40 degrees above the camera's line of sight
-  can.add(body, spout);
+  const { group: can, spout, muzzle } = createCan();
   can.visible = false;
   can.scale.setScalar(0.8);
   camera.add(can);
   let watering = false, canOpen = 0, emit = 0;
 
   // Drops live in the world, so they fall to the ground whichever way you look.
-  const dropGeo = new THREE.SphereGeometry(0.025, 8, 8), dropMat = new THREE.MeshBasicMaterial({ color: 0x3fb0ff });
+  const dropGeo = new THREE.SphereGeometry(0.016, 8, 8).scale(1, 2, 1); // long, along the way it falls
+  const dropMat = new THREE.MeshStandardMaterial({ color: 0x8fd4ff, emissive: 0x1d6fb8, roughness: 0.15, transparent: true, opacity: 0.8 });
+  const up = new THREE.Vector3(0, 1, 0), heading = new THREE.Vector3();
   const drops = Array.from({ length: POOL }, () => {
     const mesh = new THREE.Mesh(dropGeo, dropMat);
     mesh.visible = false;
@@ -118,7 +115,7 @@ export function createScene(container, { onHit, video }) {
   const muzzleAt = new THREE.Vector3(), spoutDir = new THREE.Vector3();
   const free = (d) => { d.live = d.mesh.visible = false; };
 
-  const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.025 }));
+  const snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softDot('255,255,255'), size: 0.035, transparent: true, depthWrite: false }));
   const flakes = Float32Array.from({ length: 900 }, (_, i) => i % 3 === 1 ? Math.random() * 1.4 : Math.random() * 1.4 - 0.7);
   snow.geometry.setAttribute('position', new THREE.BufferAttribute(flakes, 3));
   snow.visible = false;
@@ -144,7 +141,7 @@ export function createScene(container, { onHit, video }) {
     // Watering can slides in and tips forward.
     canOpen += ((watering ? 1 : 0) - canOpen) * Math.min(1, dt * 9);
     can.visible = canOpen > 0.02;
-    can.position.set(0.12, -0.46 - (1 - canOpen) * 0.45, -0.6);
+    can.position.set(0.1, -0.38 - (1 - canOpen) * 0.45, -0.6);
     can.rotation.x = -0.35 * canOpen;
     if (watering) {
       camera.updateMatrixWorld(true);
@@ -168,6 +165,7 @@ export function createScene(container, { onHit, video }) {
       d.age += dt;
       d.vel.y -= GRAVITY * dt;
       d.mesh.position.addScaledVector(d.vel, dt);
+      d.mesh.quaternion.setFromUnitVectors(up, heading.copy(d.vel).normalize());
       const p = d.mesh.position;
       if (p.y <= 0 || d.age > 3) { free(d); continue; }
       // The tree is a trunk with a wider crown on top.
@@ -198,6 +196,7 @@ export function createScene(container, { onHit, video }) {
       tree.scale.setScalar(shown * (1 - t * t));
       if (t === 1) { planted = tree.visible = false; tree.rotation.y = 0; tree.position.y = 0; jump.done(); jump = null; }
     }
+    ground.visible = planted;
     renderer.render(scene, camera);
   });
 
