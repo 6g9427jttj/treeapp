@@ -13,8 +13,9 @@ export async function showGallery(dialog, list, onDelete) {
       cap.textContent = item.label;
       del.type = 'button';
       del.textContent = 'Delete photo';
+      // Ask on the button itself: a system pop-up can freeze the camera on iPhone.
       del.onclick = async () => {
-        if (!confirm('Delete this photo? This cannot be undone.')) return;
+        if (del.textContent === 'Delete photo') { del.textContent = 'Tap again to delete for good'; return; }
         await remove(item.store, item.key);
         onDelete?.(item.key);
         await draw();

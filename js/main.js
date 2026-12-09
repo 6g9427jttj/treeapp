@@ -2,7 +2,7 @@ import { newTree, water, finishSession, sunDone, describe, dayKey, SUN_MINUTES, 
 import { season } from './game/season.js';
 import { loadTree, saveTree, put, get } from './data/store.js';
 import { localWeather } from './data/weather.js';
-import { openCamera, capture } from './ar/camera.js';
+import { openCamera, resumeCamera, capture } from './ar/camera.js';
 import { showGallery } from './ui/gallery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +99,7 @@ $('pack').onclick = async () => {
   mode = 'closed';
   show('closed');
   $('cam').srcObject.getTracks().forEach((t) => t.stop());
+  $('cam').srcObject = null; // no frozen last frame behind the start button
 };
 $('album').onclick = () => showGallery($('gallery'), $('shots'), (key) => {
   if (key !== 'portal') return;
@@ -106,4 +107,8 @@ $('album').onclick = () => showGallery($('gallery'), $('shots'), (key) => {
   $('ghost').removeAttribute('src');
   if (mode === 'portal') show('new'); // nothing left to line up with
 });
+const resume = () => { if (!document.hidden) resumeCamera($('cam')).catch((e) => console.error(e)); };
+$('gallery').addEventListener('close', resume);
+document.addEventListener('visibilitychange', resume);
+$('cam').addEventListener('pause', () => setTimeout(resume, 300));
 setInterval(tick, 500);
