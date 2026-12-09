@@ -4,12 +4,17 @@ import { loadTree, saveTree, put, get } from './data/store.js';
 import { localWeather, weatherOn, setWeatherOn } from './data/weather.js';
 import { openCamera, resumeCamera, capture } from './ar/camera.js';
 import { showGallery } from './ui/gallery.js';
+import { createDemo } from './ui/demo.js';
 
 const $ = (id) => document.getElementById(id);
 // Add ?test to the address for a 6 second session and no daily water limit.
-const testing = new URLSearchParams(location.search).has('test');
+const params = new URLSearchParams(location.search);
+const testing = params.has('test');
+// ?demo shows growth controls. It never reads or changes the real tree.
+const demoing = params.has('demo');
 const minutes = testing ? 0.1 : SUN_MINUTES;
-let tree = loadTree() || newTree();
+let tree = (!demoing && loadTree()) || newTree();
+const keep = () => { if (!demoing) saveTree(tree); };
 const NO_WEATHER = { snowing: false, latitude: 50 }; // northern seasons, no snow
 let ar, portal, watering = false, mode = 'closed', weather = NO_WEATHER;
 
@@ -20,7 +25,7 @@ function show(next) {
   $('place').textContent = mode === 'portal' ? 'Open portal' : 'Plant here';
   $('elsewhere').hidden = mode !== 'portal';
   $('ghost').hidden = mode !== 'portal';
-  $('pack').hidden = mode !== 'outside';
+  $('pack').hidden = mode !== 'outside' || demoing;
   $('water').hidden = mode !== 'outside';
   if (mode !== 'outside') setWatering(false, mode === 'packing');
   ar?.setTracking(mode !== 'closed' && mode !== 'packing');
@@ -37,7 +42,11 @@ function setWatering(on, instant = false) {
 function tick() {
   if (mode === 'closed' || mode === 'packing') return;
   const state = describe(tree, Date.now());
-  ar.update(state, season(new Date(), weather.latitude), weather.snowing);
+  ar.update(state, demo?.season() ?? season(new Date(), weather.latitude), demo?.snowing() ?? weather.snowing);
+  if (demo) {
+    $('status').textContent = mode === 'new' ? 'Demo: aim at the ground and plant.' : `Demo · ${state.stage} · day ${demo.days()}`;
+    return;
+  }
   if (mode === 'new') $('status').textContent = 'Outside? Aim at the ground and plant your tree.';
   if (mode === 'portal') $('status').textContent = 'Stand where you took this photo, line it up, then open the portal.';
   if (mode !== 'outside') return;
@@ -52,7 +61,7 @@ function tick() {
 function plantHere() {
   ar.plant();
   tree.session ??= Date.now();
-  saveTree(tree);
+  keep();
   show('outside');
 }
 
@@ -63,8 +72,8 @@ $('start').onclick = async () => {
     if (E?.requestPermission && await E.requestPermission() !== 'granted') throw new Error('motion');
     await openCamera($('cam'));
     const { createScene } = await import('./ar/scene.js');
-    ar ??= createScene($('ar'), { video: $('cam'), onHit: () => { tree = water(tree, 0.25, Date.now(), testing ? Infinity : FULL_WATER); saveTree(tree); } });
-    portal = await get('files', 'portal');
+    ar ??= createScene($('ar'), { video: $('cam'), onHit: () => { tree = water(tree, 0.25, Date.now(), testing ? Infinity : FULL_WATER); keep(); } });
+    portal = demoing ? undefined : await get('files', 'portal');
     if (portal) $('ghost').src = portal;
     // A running break (app was closed) skips the portal.
     show(portal && !tree.session ? 'portal' : 'new');
@@ -131,4 +140,10 @@ const resume = () => { if (!document.hidden) resumeCamera($('cam')).catch((e) =>
 $('gallery').addEventListener('close', resume);
 document.addEventListener('visibilitychange', resume);
 $('cam').addEventListener('pause', () => setTimeout(resume, 300));
+const demo = demoing ? createDemo($('demo'), () => { tree = demo.tree(); tick(); }) : null;
+if (demo) {
+  tree = demo.tree();
+  $('demo-link').href = './';
+  $('demo-link').textContent = 'Leave the growth demo';
+}
 setInterval(tick, 500);

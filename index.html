@@ -13,6 +13,13 @@
 <img id="ghost" alt="Photo of where your tree last stood" hidden>
 <p id="status" role="status">Go outside and take a break with your tree.</p>
 <button id="options" aria-label="Settings">⚙︎</button>
+<form id="demo" hidden onsubmit="return false">
+  <label>Age <input type="range" name="days" min="0" value="0" step="1"></label>
+  <select name="season" aria-label="Season"><option>spring</option><option selected>summer</option><option>autumn</option><option>winter</option></select>
+  <label><input type="checkbox" name="thirsty"> Thirsty</label>
+  <label><input type="checkbox" name="snow"> Snow</label>
+  <button type="button" name="play">Play growth</button>
+</form>
 <nav>
   <button id="start">Open camera</button>
   <button id="place" hidden></button>
@@ -27,6 +34,7 @@
   <label><input type="checkbox" id="weather"> Local weather and snow</label>
   <p>Off by default. When on, your location is rounded to about 11 km and sent to Open-Meteo, which may log it with your IP address for up to 90 days.</p>
   <p id="weather-note" role="status"></p>
+  <p><a id="demo-link" href="?demo">Try the growth demo</a></p>
   <form method="dialog"><button>Close</button></form>
 </dialog>
 <script type="module" src="js/main.js"></script>

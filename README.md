@@ -29,6 +29,7 @@ Put the repository on any HTTPS static host. There is no build step and no serve
 
 | Address option | Effect |
 | --- | --- |
+| `?demo` | Growth demo: set age, season, thirst and snow by hand. Your real tree is untouched |
 | `?test` | 6 second break, no daily water limit |
 | `?fov=67` | Camera field of view (long side) |
 | `?lag=50` | Milliseconds the camera picture trails the motion sensors |

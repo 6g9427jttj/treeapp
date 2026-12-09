@@ -14,3 +14,7 @@ dialog{width:90vw;max-height:80vh}
 #shots button{display:block;margin-top:6px;background:#8f2d22;color:#fff}
 #options{position:fixed;top:calc(16px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;font-size:22px}
 dialog form button,#settings button{border:1px solid #14231a55}
+#demo{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:12px;right:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px;border-radius:12px;background:#000a}
+#demo label{display:flex;align-items:center;gap:6px}
+#demo input[type=range]{width:min(220px,60vw)}
+#demo select{font:inherit}
