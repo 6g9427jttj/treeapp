@@ -20,6 +20,7 @@
   <label><input type="checkbox" name="snow"> Snow</label>
   <button type="button" name="play">Play growth</button>
 </form>
+<button id="share" aria-label="Show QR code">QR</button>
 <nav>
   <button id="start">Open camera</button>
   <button id="place" hidden></button>
@@ -35,6 +36,12 @@
   <p>Off by default. When on, your location is rounded to about 11 km and sent to Open-Meteo, which may log it with your IP address for up to 90 days.</p>
   <p id="weather-note" role="status"></p>
   <p><a id="demo-link" href="?demo">Try the growth demo</a></p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="qr">
+  <h2>Share Treestake</h2>
+  <img src="qr.svg" alt="QR code linking to the Treestake app">
+  <p><a href="https://6g9427jttj.github.io/treeapp/">6g9427jttj.github.io/treeapp</a></p>
   <form method="dialog"><button>Close</button></form>
 </dialog>
 <script type="module" src="js/main.js"></script>

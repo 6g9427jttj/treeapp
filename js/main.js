@@ -101,6 +101,8 @@ $('weather').onchange = async () => {
   $('weather-note').textContent = 'Location is not available. Check that your browser allows it.';
 };
 $('options').onclick = () => $('settings').showModal();
+$('share').onclick = () => $('qr').showModal();
+$('qr').addEventListener('close', () => resume());
 $('settings').addEventListener('close', () => resume());
 $('place').onclick = plantHere;
 $('elsewhere').onclick = () => show('new');

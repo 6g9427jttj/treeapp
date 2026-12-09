@@ -12,6 +12,9 @@ dialog{width:90vw;max-height:80vh}
 #shots img{width:100%}
 #shots figure{margin:0 0 20px}
 #shots button{display:block;margin-top:6px;background:#8f2d22;color:#fff}
+#share{position:fixed;top:calc(68px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;font-weight:700}
+#qr{text-align:center}
+#qr img{width:100%;max-width:300px}
 #options{position:fixed;top:calc(16px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;font-size:22px}
 dialog form button,#settings button{border:1px solid #14231a55}
 #demo{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:12px;right:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px;border-radius:12px;background:#000a}
