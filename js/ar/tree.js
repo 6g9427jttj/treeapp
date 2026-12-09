@@ -10,13 +10,33 @@ const LEAVES = {
   winter: [0xdfe8e4, 0xa9bdb2, 0x71877a],
   thirsty: [0x9a8f45, 0x84763a, 0xb0a55c],
 };
-const PER_CLUSTER = 55;
+const PER_CLUSTER = 95;
 const UP = new THREE.Vector3(0, 1, 0);
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // Fixed pseudo-random numbers, so the tree does not change shape between visits.
 function seeded(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+}
+
+// A five-petal flower with a yellow heart.
+function flower() {
+  const points = [0, 0, 0.35], colours = [1, 0.72, 0.1], index = [];
+  const pink = new THREE.Color(0xf7b9d0), white = new THREE.Color(0xfff4f7);
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2, petal = Math.abs(Math.sin(a * 2.5));
+    const r = 0.45 + 0.55 * Math.sqrt(petal);
+    points.push(Math.cos(a) * r, Math.sin(a) * r, 0.1 * petal);
+    const c = white.clone().lerp(pink, petal);
+    colours.push(c.r, c.g, c.b);
+    index.push(0, i + 1, ((i + 1) % 30) + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 // Creases a flat leaf along its middle, so it catches the light.
@@ -28,9 +48,19 @@ function fold(geo) {
 }
 
 // A limb of the given bottom radius; taper is the top radius as a share of it.
-function limb(material, radius, taper) {
-  const geo = new THREE.CylinderGeometry(taper, 1, 1, 10);
+// bend curves its middle sideways (in radii) and flare widens its foot; both ends stay put.
+function limb(material, radius, taper, bend = 0.7, flare = 0) {
+  const geo = new THREE.CylinderGeometry(taper, 1, 1, 12, 10);
   geo.translate(0, 0.5, 0); // grows from its lower end
+  const at = geo.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
+    const a = Math.atan2(z, x);
+    // ridged, knotty surface that flares into roots at the foot
+    const wide = 1 + 0.07 * Math.sin(a * 5 + y * 9) + flare * (1 - y) ** 5 * (1 + 0.5 * Math.sin(a * 5));
+    at.setXYZ(i, x * wide + bend * Math.sin(y * Math.PI), y, z * wide + 0.5 * bend * Math.sin(y * Math.PI * 2));
+  }
+  geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);
   mesh.userData.radius = radius;
   return mesh;
@@ -65,7 +95,7 @@ export function createTree() {
   const bark = new THREE.MeshLambertMaterial({ map: barkTexture(seeded(3)) });
 
   const trunkTop = v(0.015, 0.46, -0.01);
-  const trunk = limb(bark, 0.06, 0.55);
+  const trunk = limb(bark, 0.06, 0.55, 0.25, 0.6);
   const leader = limb(bark, 0.033, 0.25); // the top shoot
   group.add(trunk, leader);
 
@@ -112,7 +142,7 @@ export function createTree() {
   leafShape.quadraticCurveTo(0.75, -0.2, 0, 1);
   leafShape.quadraticCurveTo(-0.75, -0.2, 0, -1);
   const leaves = new THREE.InstancedMesh(
-    fold(new THREE.ShapeGeometry(leafShape, 6)),
+    fold(new THREE.ShapeGeometry(leafShape, 4)),
     new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }),
     clusters.length * PER_CLUSTER,
   );
@@ -124,15 +154,15 @@ export function createTree() {
         c, i,
         offset: dir.multiplyScalar(c.r * (0.35 + 0.65 * Math.sqrt(rand()))),
         turn: new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 2, rand() * 6.3, (rand() - 0.5) * 2)),
-        size: 0.028 + rand() * 0.016,
+        size: 0.022 + rand() * 0.014,
         tone: Math.floor(rand() * 3),
       });
     }
   }
   const blossoms = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.014, 0),
-    new THREE.MeshLambertMaterial({ color: 0xffd7e6, emissive: 0x442230 }),
-    clusters.length * 7,
+    flower(),
+    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a1a20 }),
+    clusters.length * 12,
   );
   leaves.frustumCulled = blossoms.frustumCulled = false; // instances move as the tree grows
   group.add(leaves, blossoms);
@@ -182,11 +212,13 @@ export function createTree() {
       if (i < PER_CLUSTER * share) {
         const size = leaf.size * (1.6 - 0.6 * g) * k;
         leaves.setMatrixAt(n, m.compose(p, leaf.turn, s.setScalar(size)));
-        leaves.setColorAt(n++, colour.set(tones[leaf.tone]));
+        // darker deep inside and underneath, lighter on top: gives the crown depth
+        const light = 0.85 + (leaf.offset.y / c.r) * 0.25 + (leaf.offset.length() / c.r - 0.7) * 0.3;
+        leaves.setColorAt(n++, colour.set(tones[leaf.tone]).multiplyScalar(light));
       }
-      if (season === 'spring' && !thirsty && g > 0.15 && i < 7) {
+      if (season === 'spring' && !thirsty && g > 0.15 && i < 12) {
         p.copy(leaf.offset).multiplyScalar((0.55 + 0.55 * g) * k).add(centre);
-        blossoms.setMatrixAt(f++, m.compose(p, leaf.turn, s.setScalar(k)));
+        blossoms.setMatrixAt(f++, m.compose(p, leaf.turn, s.setScalar(0.024 * k)));
       }
     }
     leaves.count = n;

@@ -90,7 +90,8 @@ export function createScene(container, { onHit, video }) {
   const tree = model.group;
   tree.visible = false;
   world.add(tree);
-  const ground = createGround(); // stays down when the tree hops into the backpack
+  const soil = createGround();
+  const ground = soil.group; // stays down when the tree hops into the backpack
   ground.visible = false;
   world.add(ground);
   let growth = 0, grown = 0; // where the shape is heading, and where it is now
@@ -228,6 +229,7 @@ export function createScene(container, { onHit, video }) {
       growth = (state.size - 0.25) / 0.75; // describe() starts a sapling at 0.25
       if (!planted) { shown = size; grown = growth; }
       model.setLook(seasonName, state.thirsty);
+      soil.setSeason(seasonName);
     },
   };
 }

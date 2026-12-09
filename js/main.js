@@ -1,7 +1,7 @@
 import { newTree, water, finishSession, sunDone, describe, dayKey, SUN_MINUTES, FULL_WATER } from './game/growth.js';
 import { season } from './game/season.js';
 import { loadTree, saveTree, put, get } from './data/store.js';
-import { localWeather } from './data/weather.js';
+import { localWeather, weatherOn, setWeatherOn } from './data/weather.js';
 import { openCamera, resumeCamera, capture } from './ar/camera.js';
 import { showGallery } from './ui/gallery.js';
 
@@ -10,7 +10,8 @@ const $ = (id) => document.getElementById(id);
 const testing = new URLSearchParams(location.search).has('test');
 const minutes = testing ? 0.1 : SUN_MINUTES;
 let tree = loadTree() || newTree();
-let ar, portal, watering = false, mode = 'closed', weather = { snowing: false, latitude: 50 };
+const NO_WEATHER = { snowing: false, latitude: 50 }; // northern seasons, no snow
+let ar, portal, watering = false, mode = 'closed', weather = NO_WEATHER;
 
 function show(next) {
   mode = next;
@@ -67,12 +68,31 @@ $('start').onclick = async () => {
     if (portal) $('ghost').src = portal;
     // A running break (app was closed) skips the portal.
     show(portal && !tree.session ? 'portal' : 'new');
-    localWeather().then((w) => { weather = w; });
+    refreshWeather();
   } catch (e) {
     console.error(e);
     $('status').textContent = 'Allow camera and motion access, then try again.';
   }
 };
+async function refreshWeather() {
+  const found = await localWeather();
+  weather = (weatherOn() && found) || NO_WEATHER;
+  return found;
+}
+$('weather').checked = weatherOn();
+$('weather').onchange = async () => {
+  const on = $('weather').checked;
+  setWeatherOn(on);
+  $('weather-note').textContent = on ? 'Checking the weather…' : '';
+  const found = await refreshWeather(); // asks for location only when switched on
+  if (!on || !weatherOn()) return;
+  if (found) { $('weather-note').textContent = 'Local weather is on.'; return; }
+  setWeatherOn(false);
+  $('weather').checked = false;
+  $('weather-note').textContent = 'Location is not available. Check that your browser allows it.';
+};
+$('options').onclick = () => $('settings').showModal();
+$('settings').addEventListener('close', () => resume());
 $('place').onclick = plantHere;
 $('elsewhere').onclick = () => show('new');
 $('water').onclick = () => setWatering(!watering);

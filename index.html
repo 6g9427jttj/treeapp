@@ -12,6 +12,7 @@
 <div id="ar"></div>
 <img id="ghost" alt="Photo of where your tree last stood" hidden>
 <p id="status" role="status">Go outside and take a break with your tree.</p>
+<button id="options" aria-label="Settings">⚙︎</button>
 <nav>
   <button id="start">Open camera</button>
   <button id="place" hidden></button>
@@ -21,6 +22,13 @@
   <button id="album">Gallery</button>
 </nav>
 <dialog id="gallery"><div id="shots"></div><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label><input type="checkbox" id="weather"> Local weather and snow</label>
+  <p>Off by default. When on, your location is rounded to about 11 km and sent to Open-Meteo, which may log it with your IP address for up to 90 days.</p>
+  <p id="weather-note" role="status"></p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

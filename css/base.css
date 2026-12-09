@@ -4,7 +4,7 @@ body{margin:0;font:16px system-ui,sans-serif;background:#14231a;color:#fff;overf
 #cam,#ar,#ghost{position:fixed;inset:0;width:100%;height:100%}
 #cam,#ghost{object-fit:cover}
 #ghost{opacity:.45;pointer-events:none}
-#status{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;padding:10px;border-radius:12px;background:#000a;text-align:center}
+#status{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:64px;padding:10px;border-radius:12px;background:#000a;text-align:center}
 nav{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 button{font:inherit;font-size:15px;padding:12px;border:0;border-radius:999px;background:#e9f5e4;color:#14231a}
 button[aria-pressed=true]{background:#4fb4ff;color:#fff}
@@ -12,3 +12,5 @@ dialog{width:90vw;max-height:80vh}
 #shots img{width:100%}
 #shots figure{margin:0 0 20px}
 #shots button{display:block;margin-top:6px;background:#8f2d22;color:#fff}
+#options{position:fixed;top:calc(16px + env(safe-area-inset-top));right:12px;width:44px;height:44px;padding:0;font-size:22px}
+dialog form button,#settings button{border:1px solid #14231a55}

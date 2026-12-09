@@ -13,13 +13,14 @@ Plant a tree in augmented reality, right in your phone's browser. It only grows 
 5. Tap **Take photo and pack**. The tree goes into your backpack.
 6. Next time, line up with the photo of your last spot and open the portal, or plant somewhere new.
 
-The tree grows from a sapling into a full tree, changes with the seasons and gets snow when it snows where you are.
+The tree grows from a sapling into a full tree, changes with the seasons and gets snow when it snows where you are, if you turn on local weather in Settings (⚙).
 
 ## Privacy
 
 - The camera picture is processed on your phone and is never uploaded.
 - Your tree and photos are stored only in this browser. You can delete photos in the **Gallery**. Clearing website data deletes everything.
-- If you allow location, it is rounded to one decimal (roughly 11 km) and sent to [Open-Meteo](https://open-meteo.com/en/terms) to check for snow. Open-Meteo may log it, with your IP address, for up to 90 days.
+- Location and weather are off by default. Without them, seasons follow the northern hemisphere.
+- If you turn on local weather and allow location, it is rounded to one decimal (roughly 11 km) and sent to [Open-Meteo](https://open-meteo.com/en/terms) to check for snow. Open-Meteo may log it, with your IP address, for up to 90 days.
 - The demo is hosted on GitHub Pages, so GitHub sees visitors' IP addresses.
 
 ## Run your own
