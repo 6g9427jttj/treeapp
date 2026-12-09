@@ -15,6 +15,7 @@ const demoing = params.has('demo');
 const minutes = testing ? 0.1 : SUN_MINUTES;
 let tree = (!demoing && loadTree()) || newTree();
 const keep = () => { if (!demoing) saveTree(tree); };
+const BIRD_HINT = 'A bird came to visit. Tap it to pet it.';
 const NO_WEATHER = { snowing: false, latitude: 50 }; // northern seasons, no snow
 let ar, portal, watering = false, mode = 'closed', weather = NO_WEATHER;
 
@@ -45,6 +46,7 @@ function tick() {
   ar.update(state, demo?.season() ?? season(new Date(), weather.latitude), demo?.snowing() ?? weather.snowing);
   if (demo) {
     $('status').textContent = mode === 'new' ? 'Demo: aim at the ground and plant.' : `Demo · ${state.stage} · day ${demo.days()}`;
+    if (mode === 'outside' && ar.birdWaiting()) $('status').textContent = BIRD_HINT;
     return;
   }
   if (mode === 'new') $('status').textContent = 'Outside? Aim at the ground and plant your tree.';
@@ -56,6 +58,7 @@ function tick() {
   $('status').textContent = done
     ? 'Sun soaked up. Step back until you see the tree and its surroundings.'
     : `${state.stage} · sun ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · water ${state.today}/${FULL_WATER}${state.today >= FULL_WATER ? ' (full for today)' : ''}. Tap Water, tilt the phone and pour on the tree.`;
+  if (ar.birdWaiting()) $('status').textContent = BIRD_HINT;
 }
 
 function plantHere() {
@@ -148,4 +151,5 @@ if (demo) {
   $('demo-link').href = './';
   $('demo-link').textContent = 'Leave the growth demo';
 }
+$('call-bird').onclick = () => ar?.callBird();
 setInterval(tick, 500);

@@ -10,8 +10,9 @@ Plant a tree in augmented reality, right in your phone's browser. It only grows 
 2. Aim at the ground and tap **Plant here**.
 3. Take your break (30 seconds for now, planned: 10 minutes).
 4. Tap **Water**, then tilt the phone to pour. Drops that hit the tree help it grow, up to 100 water a day.
-5. Tap **Take photo and pack**. The tree goes into your backpack.
-6. Next time, line up with the photo of your last spot and open the portal, or plant somewhere new.
+5. Sometimes a bird lands beside your tree and waits. Tap it to pet it.
+6. Tap **Take photo and pack**. The tree goes into your backpack.
+7. Next time, line up with the photo of your last spot and open the portal, or plant somewhere new.
 
 The tree grows from a sapling into a full tree, changes with the seasons and gets snow when it snows where you are, if you turn on local weather in Settings (⚙).
 
@@ -29,7 +30,7 @@ Put the repository on any HTTPS static host. There is no build step and no serve
 
 | Address option | Effect |
 | --- | --- |
-| `?demo` | Growth demo: set age, season, thirst and snow by hand. Your real tree is untouched |
+| `?demo` | Growth demo: set age, season, thirst and snow by hand, or call the bird. Your real tree is untouched |
 | `?test` | 6 second break, no daily water limit |
 | `?fov=67` | Camera field of view (long side) |
 | `?lag=50` | Milliseconds the camera picture trails the motion sensors |

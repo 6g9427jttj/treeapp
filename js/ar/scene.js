@@ -3,6 +3,7 @@ import { createTracker } from './tracker.js';
 import { createTree } from './tree.js';
 import { createCan } from './can.js';
 import { createGround, softDot } from './ground.js';
+import { createBird } from './bird.js';
 // Orientation from the phone sensors, position (including height) from the ground tracker (tracker.js).
 // The tree is pinned to a point on the ground. Turning the phone or walking around it
 // moves it in the picture like a real object. A surface tracker (WebXR) can replace this file.
@@ -95,6 +96,29 @@ export function createScene(container, { onHit, video }) {
   ground.visible = false;
   world.add(ground);
   let growth = 0, grown = 0; // where the shape is heading, and where it is now
+
+  // One bird comes to visit a while after each planting.
+  const bird = createBird();
+  scene.add(bird.group);
+  let birdIn = Infinity;
+  function callBird() {
+    if (!planted || bird.state !== 'away') return;
+    birdIn = Infinity;
+    // Land beside the tree, a little towards the viewer, so the trunk does not hide it.
+    const toViewer = new THREE.Vector3(camera.position.x - world.position.x, 0, camera.position.z - world.position.z).normalize();
+    const side = toViewer.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(55));
+    bird.arrive(world.position.clone().addScaledVector(side, 0.2 * shown + 0.22), side);
+  }
+  // A tap near the bird pets it. The target is generous, as the bird is small.
+  const onScreen = new THREE.Vector3();
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (bird.state !== 'waiting') return;
+    camera.updateMatrixWorld();
+    onScreen.copy(bird.group.position).setY(0.09).project(camera);
+    if (onScreen.z > 1) return;
+    const x = (onScreen.x + 1) / 2 * innerWidth, y = (1 - onScreen.y) / 2 * innerHeight;
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 60) bird.pet();
+  });
 
   // Watering can: only its front shows, at the bottom of the screen, while watering is on.
   const { group: can, spout, muzzle } = createCan();
@@ -198,15 +222,19 @@ export function createScene(container, { onHit, video }) {
       if (t === 1) { planted = tree.visible = false; tree.rotation.y = 0; tree.position.y = 0; jump.done(); jump = null; }
     }
     ground.visible = planted;
+    if (planted && !jump && (birdIn -= dt) <= 0) callBird();
+    bird.update(dt, camera.position);
     renderer.render(scene, camera);
   });
 
   return {
     canvas: renderer.domElement,
     camera, // exposed for tests
-    plant() { world.position.copy(aimPoint()); planted = tree.visible = true; shown = size; grown = growth; model.setGrowth(growth); tree.scale.setScalar(size); },
-    hide() { planted = tree.visible = false; },
-    jumpIntoBackpack: () => new Promise((done) => { jump = { t: 0, done }; }),
+    plant() { world.position.copy(aimPoint()); planted = tree.visible = true; shown = size; grown = growth; model.setGrowth(growth); tree.scale.setScalar(size); bird.reset(); birdIn = 8 + Math.random() * 7; },
+    hide() { planted = tree.visible = false; bird.reset(); },
+    callBird,
+    birdWaiting: () => bird.state === 'waiting',
+    jumpIntoBackpack: () => new Promise((done) => { bird.leave(camera.position); jump = { t: 0, done }; }),
     // Follow the ground while the camera is on. The position starts from zero each time.
     setTracking(on) {
       if (on && !tracking) { tracker.reset(); camera.position.set(0, HEIGHT, 0); }
