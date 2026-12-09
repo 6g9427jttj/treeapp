@@ -100,5 +100,10 @@ $('pack').onclick = async () => {
   show('closed');
   $('cam').srcObject.getTracks().forEach((t) => t.stop());
 };
-$('album').onclick = () => showGallery($('gallery'), $('shots'));
+$('album').onclick = () => showGallery($('gallery'), $('shots'), (key) => {
+  if (key !== 'portal') return;
+  portal = undefined;
+  $('ghost').removeAttribute('src');
+  if (mode === 'portal') show('new'); // nothing left to line up with
+});
 setInterval(tick, 500);

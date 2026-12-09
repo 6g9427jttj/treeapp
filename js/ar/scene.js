@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { createTracker } from './tracker.js';
+import { createTree } from './tree.js';
 // Orientation from the phone sensors, position (including height) from the ground tracker (tracker.js).
 // The tree is pinned to a point on the ground. Turning the phone or walking around it
 // moves it in the picture like a real object. A surface tracker (WebXR) can replace this file.
 
-const LEAVES = { spring: 0xf4a6c6, summer: 0x3f9b46, autumn: 0xd9782d, winter: 0xcfd8d2 };
 const mat = (color) => new THREE.MeshLambertMaterial({ color });
 const rad = THREE.MathUtils.degToRad, deg = THREE.MathUtils.radToDeg;
 
@@ -81,19 +81,11 @@ export function createScene(container, { onHit, video }) {
     return new THREE.Vector3(camera.position.x + d.x / flat * dist, 0, camera.position.z + d.z / flat * dist);
   }
 
-  const tree = new THREE.Group();
-  const leafMat = mat(LEAVES.summer);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.5, 8), mat(0x7a5232));
-  trunk.position.y = 0.25;
-  const crown = new THREE.Group();
-  for (const [x, y, z, r] of [[0,.62,0,.24],[.17,.52,0,.16],[-.16,.54,.06,.17],[0,.52,-.17,.15]]) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMat);
-    m.position.set(x, y, z);
-    crown.add(m);
-  }
-  tree.add(trunk, crown);
+  const model = createTree();
+  const tree = model.group;
   tree.visible = false;
   world.add(tree);
+  let growth = 0, grown = 0; // where the shape is heading, and where it is now
 
   // Watering can: only its front shows, at the bottom of the screen, while watering is on.
   const can = new THREE.Group();
@@ -195,6 +187,8 @@ export function createScene(container, { onHit, video }) {
     // The tree grows smoothly and gives a little bounce for every drop it drinks.
     pulse = Math.max(0, pulse - dt * 4);
     shown += (size - shown) * Math.min(1, dt * 3);
+    grown += (growth - grown) * Math.min(1, dt * 3);
+    model.setGrowth(grown);
     if (!jump) tree.scale.setScalar(shown * (1 + 0.08 * pulse));
     if (jump) { // hop up, spin and shrink into the backpack
       jump.t = Math.min(1, jump.t + dt / 1.2);
@@ -210,7 +204,7 @@ export function createScene(container, { onHit, video }) {
   return {
     canvas: renderer.domElement,
     camera, // exposed for tests
-    plant() { world.position.copy(aimPoint()); planted = tree.visible = true; shown = size; tree.scale.setScalar(size); },
+    plant() { world.position.copy(aimPoint()); planted = tree.visible = true; shown = size; grown = growth; model.setGrowth(growth); tree.scale.setScalar(size); },
     hide() { planted = tree.visible = false; },
     jumpIntoBackpack: () => new Promise((done) => { jump = { t: 0, done }; }),
     // Follow the ground while the camera is on. The position starts from zero each time.
@@ -232,9 +226,9 @@ export function createScene(container, { onHit, video }) {
     update(state, seasonName, snowing) {
       snow.visible = snowing && planted;
       size = state.size * 1.5;
-      if (!planted) shown = size;
-      crown.scale.y = state.thirsty ? 0.8 : 1;
-      leafMat.color.set(state.thirsty ? 0x9a8f45 : LEAVES[seasonName]);
+      growth = (state.size - 0.25) / 0.75; // describe() starts a sapling at 0.25
+      if (!planted) { shown = size; grown = growth; }
+      model.setLook(seasonName, state.thirsty);
     },
   };
 }

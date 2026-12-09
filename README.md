@@ -1,23 +1,53 @@
-# Treestake (version 2)
+# Treestake
 
-[Demo Website](https://6g9427jttj.github.io/treeapp/)
+Plant a tree in augmented reality, right in your phone's browser. It only grows when you take a break outside with it.
 
-Upload this folder to an HTTPS static host (GitHub Pages, Netlify) and open it on your phone.
-The break is 30 seconds for now (planned: 10 minutes). Add ?test to the address for a 6 second break.
+**[Open the demo](https://6g9427jttj.github.io/treeapp/)** (on your phone)
 
-Loop: plant outside, short break, photo, tree jumps into the backpack,
-next time line up the photo and open the portal.
+## How to play
 
-Watering: tap Water. A watering can shows at the bottom of the screen and pours water that falls to the ground.
-Tilt the phone down to pour more, up to pour less. Drops that hit the tree make it grow.
-The button stays on until you press it again. The tree only takes 100 water per day; ?test removes that limit.
+1. Tap **Open camera** and allow camera and motion access.
+2. Aim at the ground and tap **Plant here**.
+3. Take your break (30 seconds for now, planned: 10 minutes).
+4. Tap **Water**, then tilt the phone to pour. Drops that hit the tree help it grow, up to 100 water a day.
+5. Tap **Take photo and pack**. The tree goes into your backpack.
+6. Next time, line up with the photo of your last spot and open the portal, or plant somewhere new.
 
-Placement: the phone sensors give the direction, and a small ground tracker (js/ar/tracker.js) follows the
-ground in the camera picture to find out how far you walked. The tree stays on the spot where it was planted,
-and gets bigger and lower in the picture as you come closer. It needs some texture on the ground (grass, gravel,
-pavement) and assumes the phone starts about 1.4 m high; after that it measures the height too, so crouching or standing up works. On a blank floor it keeps the last position.
-Fine tuning in the address: ?fov=67 (field of view of the camera's long side) and ?lag=50 (milliseconds the
-camera picture trails behind the sensors).
+The tree grows from a sapling into a full tree, changes with the seasons and gets snow when it snows where you are.
 
-"Outside" is on trust. Data stays in this browser. Not yet built: friends, apples.
-Weather: Open-Meteo (free for non-commercial use).
+## Privacy
+
+- The camera picture is processed on your phone and is never uploaded.
+- Your tree and photos are stored only in this browser. You can delete photos in the **Gallery**. Clearing website data deletes everything.
+- If you allow location, it is rounded to one decimal (roughly 11 km) and sent to [Open-Meteo](https://open-meteo.com/en/terms) to check for snow. Open-Meteo may log it, with your IP address, for up to 90 days.
+- The demo is hosted on GitHub Pages, so GitHub sees visitors' IP addresses.
+
+## Run your own
+
+Put the repository on any HTTPS static host. There is no build step and no server.
+
+| Address option | Effect |
+| --- | --- |
+| `?test` | 6 second break, no daily water limit |
+| `?fov=67` | Camera field of view (long side) |
+| `?lag=50` | Milliseconds the camera picture trails the motion sensors |
+
+## How it works
+
+| Path | Contents |
+| --- | --- |
+| `js/ar/` | Camera, 3D scene, tree model and ground tracker |
+| `js/game/` | Growth and season rules |
+| `js/data/` | Browser storage and weather |
+| `js/ui/` | Gallery |
+| `vendor/` | three.js 0.160.0 (MIT) |
+
+The motion sensors give the direction the phone points. The ground tracker follows texture such as grass or gravel to estimate how far you walked. It assumes the phone starts about 1.4 m high, and holds the last position on a blank floor.
+
+## Limits
+
+Being outside is on trust. Friends and apples are not built yet.
+
+## Credits and licence
+
+[GPL-3.0](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use). 3D by [three.js](https://threejs.org/) ([MIT](vendor/three.LICENSE)).

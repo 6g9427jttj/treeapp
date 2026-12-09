@@ -14,4 +14,5 @@ async function run(name, mode, fn) {
 }
 export const put = (store, key, value) => run(store, 'readwrite', (s) => s.put(value, key));
 export const get = (store, key) => run(store, 'readonly', (s) => s.get(key));
+export const remove = (store, key) => run(store, 'readwrite', (s) => s.delete(key));
 export const keys = (store) => run(store, 'readonly', (s) => s.getAllKeys());
